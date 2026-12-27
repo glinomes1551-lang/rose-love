@@ -1,46 +1,71 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#050208"><title>Я тебя люблю 🌹</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#050208">
+<title>Я тебя люблю 🌹</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050208;color:#fff;font-family:Georgia,serif}canvas{display:block;width:100%;height:100%;touch-action:pan-y}.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 25%,rgba(0,0,0,.32) 72%,#020104 100%)}.caption{position:fixed;left:0;right:0;bottom:max(28px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;text-shadow:0 0 16px #ff174f,0 0 35px #a00038;letter-spacing:.13em;font-size:clamp(15px,4vw,23px);opacity:0;animation:fade 2s 3.8s forwards}.hint{position:fixed;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;font:10px/1.5 system-ui,sans-serif;letter-spacing:.28em;color:#e9a1b7;opacity:.65}@keyframes fade{to{opacity:.9}}
-</style></head>
-<body><canvas id="c"></canvas><div class="vignette"></div><div class="hint">ДЛЯ ТЕБЯ · С ЛЮБОВЬЮ</div><div class="caption">Я ТЕБЯ ЛЮБЛЮ</div>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050208;color:#fff;font-family:Georgia,serif}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 25%,rgba(0,0,0,.2) 72%,#020104 100%)}
+.caption{position:fixed;left:0;right:0;bottom:max(34px,env(safe-area-inset-bottom));text-align:center;pointer-events:none;color:#ffd3df;text-shadow:0 0 12px #ff174f,0 0 25px #a00038;letter-spacing:.12em;font-size:clamp(15px,4vw,22px);opacity:0;animation:fade 1.4s 4.5s forwards}
+.hint{position:fixed;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;font:10px/1.5 system-ui,sans-serif;letter-spacing:.28em;color:#e9a1b7;opacity:.62}
+@keyframes fade{to{opacity:.9}}
+</style>
+</head>
+<body>
+<canvas id="flower" aria-label="Роза из надписей я тебя люблю"></canvas>
+<div class="vignette"></div><div class="hint">ДЛЯ ТЕБЯ · С ЛЮБОВЬЮ</div><div class="caption">Я ТЕБЯ ЛЮБЛЮ</div>
 <script>
-(()=>{
-const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,DPR,items=[],start=performance.now(),rot=0;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);build()}
-const phrase='я тебя люблю';
-function build(){items=[];const addPetal=(layer,count,baseR,len,width,z0,phase)=>{for(let p=0;p<count;p++){let a=phase+p*Math.PI*2/count;let nu=17,nv=11;for(let i=1;i<=nu;i++)for(let j=0;j<nv;j++){
-let u=i/nu,v=(j/(nv-1)-.5)*2;let w=width*Math.pow(Math.sin(Math.PI*u),.72)*(0.72+0.28*u);let r=baseR+len*u;let side=v*w;let curl=0.16*Math.sin(u*Math.PI)+0.12*u*u;let x=Math.cos(a)*r+Math.cos(a+Math.PI/2)*side;let y=Math.sin(a)*r+Math.sin(a+Math.PI/2)*side;let z=z0+curl*90+Math.abs(v)*u*9;
-// чашевидный изгиб и лёгкая волна края
-z+=Math.sin(v*Math.PI*2+u*5)*5*u;
-items.push({x,y,z,layer,alpha:.35+.65*Math.sin(Math.PI*u),size:layer===2?7.2:6.4,seed:Math.random()});
-}}};
-// внешний венец, средние и плотно свернутые внутренние лепестки
-addPetal(0,10,7,92,34,-18,Math.PI/10);
-addPetal(1,8,4,65,27,9,0.12);
-addPetal(2,6,1,39,20,24,Math.PI/6);
-// центральная спираль из коротких текстовых штрихов
-for(let k=0;k<95;k++){let t=k/95* Math.PI*5,r=2+k*.19;items.push({x:Math.cos(t)*r,y:Math.sin(t)*r,z:48+k*.12,layer:3,alpha:.9,size:6.4,seed:k})}
-// стебель и два листа тоже собраны из надписей
-for(let i=0;i<34;i++){let y=55+i*5.2;items.push({x:Math.sin(i*.08)*3,y:y,z:-28,layer:4,alpha:.72,size:6.2,seed:i})}
-for(let side of [-1,1])for(let i=0;i<65;i++){let u=i/64;items.push({x:side*(9+u*66),y:93+u*27+Math.sin(u*Math.PI)*13,z:-22+Math.sin(u*Math.PI)*8,layer:4,alpha:.7,size:6.1,seed:i+side*100})}
+(()=>{'use strict';
+const canvas=document.getElementById('flower'),ctx=canvas.getContext('2d',{alpha:false});
+const phrase='я тебя люблю';let w=0,h=0,dpr=1,scale=1,petals=[],start=0,raf=0,lastFrame=0,done=false;
+// Отдельные лепестки раскрываются от центра наружу. Никакого вращения всей композиции.
+const rings=[
+ {count:9,len:106,width:43,base:16,delay:.35,color:['#8e002d','#e51c50','#ff587b']},
+ {count:7,len:83,width:39,base:8,delay:.85,color:['#a90038','#f02b5d','#ff7894']},
+ {count:6,len:62,width:33,base:3,delay:1.35,color:['#b90043','#ff426e','#ff9caf']},
+ {count:4,len:42,width:27,base:0,delay:1.8,color:['#780024','#e72b5c','#ff9caf']}
+];
+function build(){petals=[];rings.forEach((r,layer)=>{for(let i=0;i<r.count;i++){
+ const a=(Math.PI*2*i/r.count)+(layer%2)*.24-Math.PI/2;
+ petals.push({a,len:r.len,width:r.width,base:r.base,delay:r.delay+(i%3)*.07,layer,color:r.color,order:i});
+}})}
+function resize(){dpr=Math.min(devicePixelRatio||1,1.15);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);scale=Math.min(w/330,h/440,1.12);restart();}
+function ease(t){return 1-Math.pow(1-t,3)}
+function petalPath(len,width){ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-width*.18,len*.20,-width*.88,len*.57,-width*.48,len*.88);ctx.quadraticCurveTo(0,len*1.08,width*.48,len*.88);ctx.bezierCurveTo(width*.88,len*.57,width*.18,len*.20,0,0);ctx.closePath()}
+function drawPetal(p,progress,cx,cy){
+ const open=ease(Math.max(0,Math.min(1,progress))),grow=.08+.92*open;
+ const len=p.len*grow*scale,width=p.width*(.42+.58*open)*scale;
+ const radius=p.base*scale+(1-open)*3*scale;
+ ctx.save();ctx.translate(cx+Math.cos(p.a)*radius,cy+Math.sin(p.a)*radius);ctx.rotate(p.a+Math.PI/2);
+ petalPath(len,width);ctx.save();ctx.clip();
+ const g=ctx.createLinearGradient(-width*.3,0,width*.35,len);
+ g.addColorStop(0,p.color[0]);g.addColorStop(.52,p.color[1]);g.addColorStop(1,p.color[2]);
+ ctx.fillStyle=g;ctx.fill();
+ // Текстовые строки расположены внутри лепестка; ограниченное число надписей снижает нагрузку.
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${Math.max(5.1,6.1*scale)}px Georgia,serif`;
+ const rows= Math.max(3,Math.floor(5*open+2));
+ for(let j=0;j<rows;j++){
+   const yy=len*(.19+j*.145);const half=width*.43*Math.sin(Math.PI*(.17+j*.145));
+   ctx.fillStyle=`rgba(255,${j%2?174:205},${j%2?194:211},${.68+.18*open})`;
+   ctx.fillText(phrase,0,yy,Math.max(12,half*1.9));
+ }
+ ctx.restore();
+ // Тонкий контур помогает различать соседние лепестки.
+ petalPath(len,width);ctx.strokeStyle=`rgba(255,125,155,${.12+.13*open})`;ctx.lineWidth=.65;ctx.stroke();
+ ctx.restore();
 }
-function project(o,angle,open){let x=o.x,y=o.y,z=o.z;let s=open; // распускание лепестков от центра
-if(o.layer<3){let spread=o.layer===0?1.0:o.layer===1?.88:.72;x*=.28+spread*.72*s;y*=.28+spread*.72*s;z*=.35+.65*s}
-let ca=Math.cos(angle),sa=Math.sin(angle);let X=x*ca-z*sa,Z=x*sa+z*ca;let tilt=-.20;let Y=y*Math.cos(tilt)-Z*Math.sin(tilt),ZZ=y*Math.sin(tilt)+Z*Math.cos(tilt);
-let perspective=520/(520+ZZ+100);return {x:W/2+X*perspective*1.35,y:H*.47+Y*perspective*1.35,z:ZZ,scale:perspective};}
-function draw(now){let elapsed=(now-start)/1000;let open=Math.min(1,Math.max(0,(elapsed-.35)/3.4));open=1-Math.pow(1-open,3);rot=elapsed*.18;
-ctx.clearRect(0,0,W,H);
-// мягкое сияние за розой
-let glow=ctx.createRadialGradient(W/2,H*.45,5,W/2,H*.45,Math.min(W,H)*.48);glow.addColorStop(0,'rgba(190,0,55,.19)');glow.addColorStop(.55,'rgba(90,0,35,.07)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
-let projected=items.map(o=>({o,p:project(o,rot,open)})).sort((a,b)=>a.p.z-b.p.z);
-for(let {o,p} of projected){let tw=.78+.22*Math.sin(elapsed*2.1+o.seed*.17);let size=o.size*p.scale*tw;let red=o.layer===4?`rgba(255,${70+Math.floor(o.seed%45)},${100+Math.floor(o.seed%50)},`:o.layer===3?'rgba(255,170,190,':'rgba(255,'+(35+Math.floor((o.seed*17)%65))+','+(70+Math.floor((o.seed*13)%60))+',';
-ctx.font=`${o.layer===3?'bold ':''}${Math.max(3.2,size)}px Georgia,serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowBlur=o.layer===3?10:5;ctx.shadowColor=o.layer===4?'#ff3e72':'#ff003c';ctx.fillStyle=red+(o.alpha*(.66+.34*open))+')';ctx.fillText(phrase,p.x,p.y);
+function draw(now){const elapsed=(now-start)/1000;if(now-lastFrame<30){raf=requestAnimationFrame(draw);return}lastFrame=now;
+ ctx.fillStyle='#050208';ctx.fillRect(0,0,w,h);const cx=w*.5,cy=h*.47;
+ const glow=ctx.createRadialGradient(cx,cy,2,cx,cy,Math.min(w,h)*.42);glow.addColorStop(0,'rgba(160,0,48,.18)');glow.addColorStop(.6,'rgba(75,0,28,.06)');glow.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+ // Рисуем от внешних лепестков к внутренним, чтобы получилась объёмная розетка.
+ for(const p of petals){const t=(elapsed-p.delay)/2.35;if(t>0)drawPetal(p,t,cx,cy)}
+ if(elapsed<4.7){raf=requestAnimationFrame(draw)}else{done=true;raf=0}
 }
-ctx.shadowBlur=0;requestAnimationFrame(draw)}
-addEventListener('resize',resize);resize();requestAnimationFrame(draw);
+function restart(){cancelAnimationFrame(raf);done=false;start=performance.now();lastFrame=0;raf=requestAnimationFrame(draw)}
+canvas.addEventListener('click',restart);addEventListener('resize',resize,{passive:true});build();resize();
 })();
-</script></body></html>
+</script>
+</body></html>
